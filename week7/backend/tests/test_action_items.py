@@ -132,3 +132,46 @@ def test_create_action_item_description_too_long(client):
     assert r.status_code == 422
 
 
+def test_create_action_item_with_note_id(client):
+    r = client.post("/notes/", json={"title": "Parent", "content": "body"})
+    note_id = r.json()["id"]
+
+    r = client.post("/action-items/", json={"description": "Linked task", "note_id": note_id})
+    assert r.status_code == 201
+    item = r.json()
+    assert item["note_id"] == note_id
+
+
+def test_create_action_item_without_note_id(client):
+    r = client.post("/action-items/", json={"description": "Standalone task"})
+    assert r.status_code == 201
+    assert r.json()["note_id"] is None
+
+
+def test_put_action_item_updates_note_id(client):
+    r = client.post("/notes/", json={"title": "N", "content": "C"})
+    note_id = r.json()["id"]
+
+    r = client.post("/action-items/", json={"description": "Task"})
+    item_id = r.json()["id"]
+
+    r = client.put(
+        f"/action-items/{item_id}",
+        json={"description": "Task", "completed": False, "note_id": note_id},
+    )
+    assert r.status_code == 200
+    assert r.json()["note_id"] == note_id
+
+
+def test_patch_action_item_updates_note_id(client):
+    r = client.post("/notes/", json={"title": "N", "content": "C"})
+    note_id = r.json()["id"]
+
+    r = client.post("/action-items/", json={"description": "Task"})
+    item_id = r.json()["id"]
+
+    r = client.patch(f"/action-items/{item_id}", json={"note_id": note_id})
+    assert r.status_code == 200
+    assert r.json()["note_id"] == note_id
+
+
