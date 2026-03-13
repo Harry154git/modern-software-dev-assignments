@@ -109,7 +109,7 @@ def debug_eval(expr: str) -> dict[str, str]:
 def debug_run(cmd: str) -> dict[str, str]:
     import subprocess
 
-    completed = subprocess.run(cmd, shell=True, capture_output=True, text=True)  # noqa: S602,S603
+    completed = subprocess.run(cmd.split(), shell=False, capture_output=True, text=True)  # noqa: S603
     return {"returncode": str(completed.returncode), "stdout": completed.stdout, "stderr": completed.stderr}
 
 

@@ -9,7 +9,38 @@ from .models import Base
 from .routers import action_items as action_items_router
 from .routers import notes as notes_router
 
+from fastapi import Request, HTTPException
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+
 app = FastAPI(title="Modern Software Dev Starter (Week 5)")
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "ok": False,
+            "error": {
+                "code": "HTTP_ERROR",
+                "message": exc.detail
+            }
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=400,
+        content={
+            "ok": False,
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": str(exc)
+            }
+        },
+    )
 
 # Ensure data dir exists
 Path("data").mkdir(parents=True, exist_ok=True)
