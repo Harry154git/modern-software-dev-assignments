@@ -162,3 +162,158 @@ def test_extract_actions_from_note_no_matches(client):
     assert r.json()["created"] == []
 
 
+# ---- Pagination helpers ----
+
+def _seed_notes(client, count=5):
+    ids = []
+    for i in range(count):
+        r = client.post("/notes/", json={"title": f"Note {i}", "content": f"Body {i}"})
+        assert r.status_code == 201
+        ids.append(r.json()["id"])
+    return ids
+
+
+# ---- Pagination: skip & limit ----
+
+def test_list_notes_limit(client):
+    _seed_notes(client, 5)
+    r = client.get("/notes/", params={"limit": 3})
+    assert r.status_code == 200
+    assert len(r.json()) == 3
+
+
+def test_list_notes_skip(client):
+    _seed_notes(client, 5)
+    all_items = client.get("/notes/", params={"limit": 200}).json()
+
+    r = client.get("/notes/", params={"skip": 2, "limit": 200})
+    assert r.status_code == 200
+    assert len(r.json()) == len(all_items) - 2
+
+
+def test_list_notes_skip_and_limit(client):
+    _seed_notes(client, 5)
+    r = client.get("/notes/", params={"skip": 1, "limit": 2})
+    assert r.status_code == 200
+    assert len(r.json()) == 2
+
+
+def test_list_notes_skip_returns_correct_window(client):
+    """Verify skip actually advances the result window, not just the count."""
+    _seed_notes(client, 5)
+    full = client.get("/notes/", params={"sort": "id", "limit": 200}).json()
+    skipped = client.get("/notes/", params={"sort": "id", "skip": 2, "limit": 200}).json()
+    assert [n["id"] for n in skipped] == [n["id"] for n in full[2:]]
+
+
+def test_list_notes_skip_beyond_total(client):
+    _seed_notes(client, 3)
+    r = client.get("/notes/", params={"skip": 100, "limit": 50})
+    assert r.status_code == 200
+    assert len(r.json()) == 0
+
+
+def test_list_notes_limit_one(client):
+    _seed_notes(client, 3)
+    r = client.get("/notes/", params={"limit": 1})
+    assert r.status_code == 200
+    assert len(r.json()) == 1
+
+
+def test_list_notes_default_limit_caps_results(client):
+    """Default limit is 50; seeding fewer should return all."""
+    _seed_notes(client, 5)
+    r = client.get("/notes/")
+    assert r.status_code == 200
+    assert len(r.json()) == 5
+
+
+# ---- Sorting ----
+
+def test_list_notes_sort_by_title_asc(client):
+    for title in ["Charlie", "Alpha", "Bravo"]:
+        client.post("/notes/", json={"title": title, "content": "x"})
+
+    r = client.get("/notes/", params={"sort": "title", "limit": 200})
+    assert r.status_code == 200
+    titles = [n["title"] for n in r.json()]
+    assert titles == sorted(titles)
+
+
+def test_list_notes_sort_by_title_desc(client):
+    for title in ["Charlie", "Alpha", "Bravo"]:
+        client.post("/notes/", json={"title": title, "content": "x"})
+
+    r = client.get("/notes/", params={"sort": "-title", "limit": 200})
+    assert r.status_code == 200
+    titles = [n["title"] for n in r.json()]
+    assert titles == sorted(titles, reverse=True)
+
+
+def test_list_notes_sort_by_id_asc(client):
+    _seed_notes(client, 3)
+    r = client.get("/notes/", params={"sort": "id", "limit": 200})
+    assert r.status_code == 200
+    ids = [n["id"] for n in r.json()]
+    assert ids == sorted(ids)
+
+
+def test_list_notes_sort_by_created_at_desc(client):
+    _seed_notes(client, 3)
+    r = client.get("/notes/", params={"sort": "-created_at", "limit": 200})
+    assert r.status_code == 200
+    dates = [n["created_at"] for n in r.json()]
+    assert dates == sorted(dates, reverse=True)
+
+
+def test_list_notes_sort_by_updated_at_asc(client):
+    ids = _seed_notes(client, 3)
+    # Touch the first note so its updated_at becomes the latest
+    client.patch(f"/notes/{ids[0]}", json={"title": "Touched"})
+
+    r = client.get("/notes/", params={"sort": "updated_at", "limit": 200})
+    assert r.status_code == 200
+    dates = [n["updated_at"] for n in r.json()]
+    assert dates == sorted(dates)
+
+
+def test_list_notes_sort_and_pagination_combined(client):
+    """Sort + skip + limit should paginate over the sorted sequence."""
+    for title in ["Delta", "Alpha", "Echo", "Bravo", "Charlie"]:
+        client.post("/notes/", json={"title": title, "content": "x"})
+
+    full_sorted = client.get("/notes/", params={"sort": "title", "limit": 200}).json()
+    page = client.get("/notes/", params={"sort": "title", "skip": 1, "limit": 2}).json()
+    assert [n["title"] for n in page] == [n["title"] for n in full_sorted[1:3]]
+
+
+# ---- Invalid sort fields ----
+
+def test_list_notes_invalid_sort_with_desc_prefix(client):
+    r = client.get("/notes/", params={"sort": "-nonexistent"})
+    assert r.status_code == 400
+
+
+def test_list_notes_invalid_sort_content_field(client):
+    """'content' exists on the model but is not in ALLOWED_SORT_FIELDS."""
+    r = client.get("/notes/", params={"sort": "content"})
+    assert r.status_code == 400
+
+
+def test_list_notes_invalid_sort_empty_string(client):
+    r = client.get("/notes/", params={"sort": ""})
+    assert r.status_code == 400
+
+
+# ---- Edge cases: negative skip / zero-and-boundary limit ----
+
+def test_list_notes_negative_limit(client):
+    r = client.get("/notes/", params={"limit": -1})
+    assert r.status_code == 422
+
+
+def test_list_notes_limit_exceeds_max(client):
+    r = client.get("/notes/", params={"limit": 201})
+    assert r.status_code == 422
+
+

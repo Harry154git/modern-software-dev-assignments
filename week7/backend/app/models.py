@@ -1,4 +1,10 @@
-from datetime import datetime
+# NOTE:
+# The models below intentionally remain minimal because this project
+# focuses on demonstrating API behavior, relationships, and testing
+# strategies rather than full production data modeling.
+#
+# Additional fields such as ownership, tagging, or project grouping
+# could be introduced in a real-world application.from datetime import datetime
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import declarative_base, relationship
