@@ -109,7 +109,7 @@ def extract_actions_from_note(
 
     created: list[ActionItemRead] = []
     for desc in descriptions:
-        item = ActionItem(description=desc, completed=False)
+        item = ActionItem(description=desc, completed=False, note_id=note_id)
         db.add(item)
         db.flush()
         db.refresh(item)

@@ -140,9 +140,12 @@ def test_extract_actions_from_note(client):
     assert "ACTION: review PR" in descs
     assert "Done!" in descs
 
-    # Verify they actually persisted
+    # Verify they actually persisted and are linked to the note
     r = client.get("/action-items/")
-    assert len(r.json()) >= 3
+    items = r.json()
+    assert len(items) >= 3
+    for item in items:
+        assert item["note_id"] == note_id
 
 
 def test_extract_actions_from_note_not_found(client):

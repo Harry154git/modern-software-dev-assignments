@@ -56,6 +56,7 @@ class NotePatch(BaseModel):
 
 class ActionItemCreate(BaseModel):
     description: str = Field(..., min_length=1, max_length=500)
+    note_id: int | None = None
 
     @field_validator("description", mode="before")
     @classmethod
@@ -67,6 +68,7 @@ class ActionItemUpdate(BaseModel):
     """Full replacement – every field is required."""
     description: str = Field(..., min_length=1, max_length=500)
     completed: bool
+    note_id: int | None = None
 
     @field_validator("description", mode="before")
     @classmethod
@@ -78,6 +80,7 @@ class ActionItemRead(BaseModel):
     id: int
     description: str
     completed: bool
+    note_id: int | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -88,6 +91,7 @@ class ActionItemRead(BaseModel):
 class ActionItemPatch(BaseModel):
     description: str | None = Field(None, min_length=1, max_length=500)
     completed: bool | None = None
+    note_id: int | None = None
 
     @field_validator("description", mode="before")
     @classmethod
